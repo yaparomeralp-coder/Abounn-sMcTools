@@ -47,7 +47,8 @@ a.fb{text-decoration:none;display:inline-block;font-size:13px}
 .pi{border:2px solid var(--border);padding:8px;border-radius:3px;background:var(--bg)}.pi b{display:block;margin-bottom:6px}
 .fr{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin:8px 0}
 .cbl{display:grid;grid-template-columns:minmax(0,1fr) 290px;gap:12px;margin:10px 0}
-.cbmw{position:relative}#cbmap{width:100%;height:min(72vh,620px);cursor:grab;background:#1b2617}#cbmap:active{cursor:grabbing}
+.cbmw{position:relative}.hdbox{margin-top:12px;padding:10px;border:1px solid rgba(255,216,74,.35);border-radius:10px;background:rgba(255,216,74,.05)}.hdbox code{font-size:12px}
+#cbmap{width:100%;height:min(72vh,620px);cursor:grab;background:#1b2617}#cbmap:active{cursor:grabbing}
 .cbz{position:absolute;top:10px;right:10px;display:flex;flex-direction:column;gap:4px}.cbz button{width:40px;height:40px;padding:0;font-size:20px;background:rgba(0,0,0,.65);color:#fff;border-color:#555}
 .cbhud{position:absolute;left:2px;right:2px;bottom:2px;padding:6px 10px;background:rgba(0,0,0,.7);color:#e8eee3;font:600 13px ui-monospace,Menlo,monospace;pointer-events:none}
 .cbs{border:2px solid var(--border);background:var(--bg);padding:10px;max-height:min(72vh,620px);overflow:auto}
@@ -670,7 +671,82 @@ function info(X,Z,t,r){const cx=Math.floor(X/16),cz=Math.floor(Z/16);let h="";
  h+="Blok: "+X+", "+Z+"<br>Chunk: "+cx+", "+cz+" · Chunk içi: "+(((X%16)+16)%16)+", "+(((Z%16)+16)%16)+"<br>Region: r."+Math.floor(cx/32)+"."+Math.floor(cz/32)+".mca";
  if(dim==="o")h+="<br>Slime chunk: "+(slime(cx,cz)?"Evet ✓":"Hayır")+"<br>Nether karşılığı: "+Math.floor(X/8)+", "+Math.floor(Z/8);
  if(dim==="n")h+="<br>Overworld karşılığı: "+X*8+", "+Z*8;
- $("cbsel").innerHTML=h+'<div class="tb" style="margin-top:8px"><button type="button" class="fb" data-tp="'+X+','+Z+'">/tp kopyala</button></div>'}
+ HD={x:X,z:Z,d:dim,n:((t&&((r&&r.n)||t[1]))||"Hedef").replace(/[:\\"\n\[\]]/g," ").trim().slice(0,32)};
+ $("cbsel").innerHTML=h+'<div class="tb" style="margin-top:8px"><button type="button" class="fb" data-tp="'+X+','+Z+'">/tp kopyala</button></div>'+
+ '<div class="hdbox"><b>🎯 Oyunda buraya git</b><p class="d" style="margin:4px 0 8px">Oyunda yürüdükçe ekranının altında “kaç blok kaldı” yazar ve azalır.</p>'+
+ '<label for="hdn" style="font-size:12px">Hedefin adı</label><input id="hdn" maxlength="32" style="width:100%;margin:2px 0 8px">'+
+ '<div class="tb"><button type="button" class="fb" data-hd="ov" style="border-color:#ffd84a">🪟 Üstte duran sayaç penceresi</button><button type="button" class="fb" data-hd="dp">⬇ Sayaç veri paketi (.zip)</button><button type="button" class="fb" data-hd="xaero">Xaero işareti kopyala</button><button type="button" class="fb" data-hd="jm">JourneyMap işareti kopyala</button><button type="button" class="fb" data-hd="cmp">Pusula komutu kopyala</button></div>'+
+ '<details style="margin-top:8px;font-size:12.5px"><summary>Nasıl kullanılır?</summary><p><b>Üstte duran pencere:</b> Oyunun üstünde kalır. Oyunda <b>F3+C</b>’ye bas (konumunu kopyalar), sonra penceredeki <b>Konumu yapıştır</b>’a bas: kaç blok kaldığını ve hangi yöne dönmen gerektiğini gösterir. İstersen X ve Z’yi elle de yazabilirsin. Oyunu “tam ekran” yerine pencereli açarsan pencere üstte görünür.</p><p><b>Veri paketi (modsuz, Java 1.21 ve üstü):</b> Tek oyunculu: Dünyayı seç → Düzenle → Dünya klasörünü aç → <i>datapacks</i> klasörüne zip’i at → dünyaya gir (açıksa <code>/reload</code>). Aternos: Dosyalar → world → datapacks klasörüne yükle → sunucuyu yeniden başlat.<br>Oyunda: sayacı kapatıp açmak için <code>/trigger hedef</code>, hedefi gösteren pusula almak için <code>/trigger hedef set 2</code>. Yeni hedef indirince eskisini klasörden sil.</p>'+
+ '<p><b>Xaero’s Minimap / JourneyMap modu varsa:</b> kopyaladığın yazıyı oyunda sohbete yapıştırıp gönder, sonra çıkan yazıya tıkla; işaret eklenir ve mesafesi dünyada görünür.</p></details></div>';
+ $("hdn").value=HD.n;$("hdn").oninput=e=>{HD.n=e.target.value.replace(/[:\\"\n\[\]]/g," ").trim().slice(0,32)||"Hedef";ovRefresh()};ovRefresh()}
+let HD=null;
+const HDIM={o:"minecraft:overworld",n:"minecraft:the_nether",e:"minecraft:the_end"},HDX={o:"overworld",n:"the_nether",e:"the_end"};
+function hdPack(){const{x,z,d,n}=HD,dm=HDIM[d]||HDIM.o,y=64,J=v=>JSON.stringify(v),o="scoreboard players operation @s ";
+ const nw=o+"hd_q = @s hd_n\n"+o+"hd_q /= @s hd_d\n"+o+"hd_d += @s hd_q\n"+o+"hd_d /= #2 hd\n";
+ const line=(ew,ns)=>J([{text:"» "+n+": ",color:"gold"},{score:{name:"@s",objective:"hd_d"},color:"white",bold:true},{text:" blok kaldı  (",color:"gray"},{score:{name:"@s",objective:"hd_ax"},color:"gray"},{text:" "+ew+", ",color:"gray"},{score:{name:"@s",objective:"hd_az"},color:"gray"},{text:" "+ns+")",color:"gray"}]);
+ const F={
+  "load":"scoreboard objectives add hedef trigger\n"+["hd","hd_off","hd_dx","hd_dz","hd_ax","hd_az","hd_d","hd_n","hd_q","hd_t"].map(k=>"scoreboard objectives add "+k+" dummy").join("\n")+
+   "\nscoreboard players set #m1 hd -1\nscoreboard players set #2 hd 2\ntellraw @a "+J([{text:"[Hedef] ",color:"gold"},{text:n+" ("+x+", "+z+") yüklendi. Aç/kapat: /trigger hedef · Pusula: /trigger hedef set 2",color:"yellow"}])+"\n",
+  "tick":"scoreboard players enable @a hedef\nexecute as @a[scores={hedef=1}] run function hedef:ac_kapa\nexecute as @a[scores={hedef=2..}] run function hedef:pusula\n"+
+   "execute as @a unless score @s hd_off matches 1 at @s if dimension "+dm+" run function hedef:goster\n",
+  "ac_kapa":"scoreboard players set @s hedef 0\nscoreboard players add @s hd_off 1\nexecute if score @s hd_off matches 2.. run scoreboard players set @s hd_off 0\n"+
+   "execute if score @s hd_off matches 1 run title @s actionbar "+J({text:"Hedef sayacı kapandı (/trigger hedef ile aç)",color:"gray"})+"\n",
+  "pusula":"scoreboard players set @s hedef 0\ngive @s compass[lodestone_tracker={target:{pos:[I;"+x+","+y+","+z+"],dimension:\""+dm+"\"},tracked:false}]\n"+
+   "tellraw @s "+J({text:"Pusula artık "+n+" hedefini gösteriyor.",color:"yellow"})+"\n",
+  "goster":"execute store result score @s hd_dx run data get entity @s Pos[0]\nexecute store result score @s hd_dz run data get entity @s Pos[2]\n"+
+   o+"hd_dx *= #m1 hd\nscoreboard players add @s hd_dx "+x+"\n"+o+"hd_dz *= #m1 hd\nscoreboard players add @s hd_dz "+z+"\n"+
+   o+"hd_ax = @s hd_dx\nexecute if score @s hd_ax matches ..-1 run "+o+"hd_ax *= #m1 hd\n"+o+"hd_az = @s hd_dz\nexecute if score @s hd_az matches ..-1 run "+o+"hd_az *= #m1 hd\n"+
+   o+"hd_d = @s hd_ax\nexecute if score @s hd_az > @s hd_ax run "+o+"hd_d = @s hd_az\n"+
+   "execute if score @s hd_ax matches ..30000 if score @s hd_az matches ..30000 run function hedef:kok\n"+
+   "execute if score @s hd_d matches ..4 run title @s actionbar "+J({text:"✔ "+n+": hedefe vardın!",color:"green",bold:true})+"\n"+
+   "execute if score @s hd_d matches 5.. if score @s hd_dx matches 0.. if score @s hd_dz matches 0.. run title @s actionbar "+line("doğu","güney")+"\n"+
+   "execute if score @s hd_d matches 5.. if score @s hd_dx matches 0.. if score @s hd_dz matches ..-1 run title @s actionbar "+line("doğu","kuzey")+"\n"+
+   "execute if score @s hd_d matches 5.. if score @s hd_dx matches ..-1 if score @s hd_dz matches 0.. run title @s actionbar "+line("batı","güney")+"\n"+
+   "execute if score @s hd_d matches 5.. if score @s hd_dx matches ..-1 if score @s hd_dz matches ..-1 run title @s actionbar "+line("batı","kuzey")+"\n",
+  "kok":o+"hd_n = @s hd_ax\n"+o+"hd_n *= @s hd_ax\n"+o+"hd_t = @s hd_az\n"+o+"hd_t *= @s hd_az\n"+o+"hd_n += @s hd_t\n"+
+   o+"hd_t = @s hd_ax\n"+o+"hd_t += @s hd_az\n"+o+"hd_t -= @s hd_d\n"+o+"hd_t /= #2 hd\n"+o+"hd_d += @s hd_t\nexecute if score @s hd_d matches 1.. run function hedef:newton\n",
+  "newton":nw+nw+nw+nw+nw+nw};
+ const e=new TextEncoder(),files=[{n:"pack.mcmeta",d:e.encode(J({pack:{description:"Hedef: "+n+" ("+x+", "+z+") · abounn'sMcTools",pack_format:48,supported_formats:[48,200],min_format:[48,0],max_format:200}},null,2))},
+  {n:"data/minecraft/tags/function/load.json",d:e.encode(J({values:["hedef:load"]}))},{n:"data/minecraft/tags/function/tick.json",d:e.encode(J({values:["hedef:tick"]}))}];
+ for(const k in F)files.push({n:"data/hedef/function/"+k+".mcfunction",d:e.encode(F[k])});return zip(files)}
+let OV=null;
+const OVCSS=`*{box-sizing:border-box}body{margin:0;font:14px system-ui,sans-serif;background:#141a12;color:#eef3e8;padding:10px;user-select:none}
+h1{font-size:14px;margin:0 0 2px;color:#ffd84a}.c{font-size:11.5px;color:#9fb096}.row{display:flex;gap:6px;margin:8px 0}
+input{width:100%;background:#0c100b;border:1px solid #3a4a33;color:#fff;border-radius:6px;padding:6px;font:600 15px system-ui}
+button{background:#2b3a26;color:#eef3e8;border:1px solid #4e6a43;border-radius:6px;padding:7px 8px;font:600 13px system-ui;cursor:pointer;width:100%}button:hover{background:#38502f}
+.big{display:flex;align-items:center;gap:12px;margin-top:6px}.ar{width:64px;height:64px;flex:none;border-radius:50%;background:#0c100b;border:2px solid #3a4a33;display:grid;place-items:center}
+.ar svg{width:44px;height:44px;transition:transform .3s}.n{font:800 30px system-ui;color:#fff;line-height:1}.n small{font-size:13px;color:#9fb096;font-weight:600}.dir{font-size:12.5px;color:#cfe0c4;margin-top:3px}.ok{color:#7be08a}`;
+function ovCalc(px,pz,yaw){if(!OV)return;const D=OV.document,{x,z,n}=HD,dx=x+.5-px,dz=z+.5-pz,d=Math.round(Math.hypot(dx,dz));OV.last={px,pz,yaw,t:Date.now()};
+ D.getElementById("nm").textContent="🎯 "+n;D.getElementById("tg").textContent="Hedef: X "+x+"  Z "+z;
+ const ns=Math.abs(Math.round(dz))+(dz>=0?" güney":" kuzey"),ew=Math.abs(Math.round(dx))+(dx>=0?" doğu":" batı");
+ let rot,turn="";if(yaw!=null){const ty=-Math.atan2(dx,dz)*180/Math.PI;rot=((ty-yaw)%360+540)%360-180;turn=Math.abs(rot)<15?"Düz git ↑":rot>0?"Sağa dön ("+Math.round(rot)+"°)":"Sola dön ("+Math.round(-rot)+"°)"}else rot=Math.atan2(dx,-dz)*180/Math.PI;
+ D.getElementById("dist").innerHTML=d<=4?'<span class="ok">Vardın! ✔</span>':d+" <small>blok kaldı</small>";
+ D.getElementById("dir").textContent=d<=4?"":ew+", "+ns+(turn?" · "+turn:" · (ok: yukarısı kuzey)");D.getElementById("arw").style.transform="rotate("+rot+"deg)";
+ D.getElementById("px").value=Math.floor(px);D.getElementById("pz").value=Math.floor(pz);D.getElementById("st").textContent="Konum güncellendi: "+new Date().toLocaleTimeString("tr-TR")}
+function ovParse(t){const m=String(t).match(/tp\s+@s\s+(-?[\d.]+)\s+(-?[\d.]+)\s+(-?[\d.]+)(?:\s+(-?[\d.]+))?/);if(m)return[+m[1],+m[3],m[4]!==undefined?+m[4]:null];
+ const q=String(t).match(/(-?\d+(?:\.\d+)?)[\s,;]+(?:(-?\d+(?:\.\d+)?)[\s,;]+)?(-?\d+(?:\.\d+)?)/);if(q)return[+q[1],+q[3],null];return null}
+async function openOverlay(btn){if(OV&&!OV.closed){OV.focus();ovRefresh();return}
+ let w=null;try{if(window.documentPictureInPicture)w=await documentPictureInPicture.requestWindow({width:320,height:300})}catch(e){w=null}
+ const pip=!!w;if(!w){try{w=window.open("","mctools_hedef","width=330,height=330")}catch(e){w=null}}
+ if(!w){btn.textContent="Pencere açılamadı: sayfayı tam ekran/uygulamada aç";return}
+ OV=w;const D=w.document;D.title="Hedef sayacı";D.head.innerHTML="<meta charset='utf-8'><title>Hedef sayacı</title>";const st=D.createElement("style");st.textContent=OVCSS;D.head.append(st);
+ D.body.innerHTML='<h1 id="nm"></h1><div class="c" id="tg"></div><div class="big"><div class="ar"><svg id="arw" viewBox="0 0 24 24"><path d="M12 2 L19 20 L12 16 L5 20 Z" fill="#ffd84a"/></svg></div><div><div class="n" id="dist">—</div><div class="dir" id="dir">Oyunda F3+C’ye bas, sonra aşağıdaki düğmeye.</div></div></div>'+
+  '<div class="row" style="margin-top:10px"><button id="paste">📋 Konumu yapıştır (F3+C)</button></div><div class="row"><input id="px" placeholder="Senin X" inputmode="numeric"><input id="pz" placeholder="Senin Z" inputmode="numeric"><button id="calc" style="width:auto">Hesapla</button></div>'+
+  '<div class="c" id="st">'+(pip?"Bu pencere her zaman üstte kalır.":"Not: tarayıcın üstte kalan pencereyi desteklemiyor, bu normal bir pencere.")+'</div>';
+ const calc=()=>{const x=parseFloat(D.getElementById("px").value),z=parseFloat(D.getElementById("pz").value);if(isFinite(x)&&isFinite(z))ovCalc(x,z,null)};
+ D.getElementById("calc").onclick=calc;["px","pz"].forEach(i=>D.getElementById(i).addEventListener("keydown",e=>{if(e.key==="Enter")calc()}));
+ D.addEventListener("paste",e=>{const p=ovParse(e.clipboardData.getData("text"));if(p){e.preventDefault();ovCalc(p[0],p[1],p[2])}});
+ D.getElementById("paste").onclick=async()=>{const s=D.getElementById("st");try{const t=await (w.navigator.clipboard||navigator.clipboard).readText(),p=ovParse(t);if(p)ovCalc(p[0],p[1],p[2]);else s.textContent="Panoda konum yok. Oyunda F3+C’ye bas (Java)."}
+  catch(e){s.textContent="Panoyu okuma izni yok: bu pencereye tıklayıp Ctrl+V yap."}};
+ w.addEventListener("pagehide",()=>{OV=null});ovRefresh();btn.textContent="Pencere açıldı ✓";setTimeout(()=>btn.textContent="🪟 Üstte duran sayaç penceresi",2000)}
+function ovRefresh(){if(!OV||OV.closed)return;const D=OV.document;D.getElementById("nm").textContent="🎯 "+HD.n;D.getElementById("tg").textContent="Hedef: X "+HD.x+"  Z "+HD.z;if(OV.last)ovCalc(OV.last.px,OV.last.pz,OV.last.yaw)}
+document.addEventListener("click",e=>{const b=e.target.closest("[data-hd]");if(!b||!HD)return;const{x,z,d,n}=HD,k=b.dataset.hd,o=b.textContent;
+ if(k==="ov"){openOverlay(b);return}
+ if(k==="dp"){const bl=hdPack();dlb(bl instanceof Blob?bl:new Blob([bl],{type:"application/zip"}),"hedef-"+(n.replace(/[^A-Za-z0-9_-]+/g,"_").replace(/^_+|_+$/g,"")||"nokta")+".zip",b);return}
+ const t=k==="xaero"?"xaero-waypoint:"+n+":"+(n[0]||"H").toUpperCase()+":"+x+":64:"+z+":6:false:0:Internal-"+(HDX[d]||"overworld")+"-waypoints"
+  :k==="jm"?"[name:\""+n+"\", x:"+x+", y:64, z:"+z+", dim:"+(HDIM[d]||HDIM.o)+"]"
+  :"/give @s compass[lodestone_tracker={target:{pos:[I;"+x+",64,"+z+"],dimension:\""+(HDIM[d]||HDIM.o)+"\"},tracked:false}]";
+ navigator.clipboard.writeText(t).then(()=>{b.textContent="Kopyalandı ✓"},()=>{b.textContent=t}).finally(()=>setTimeout(()=>b.textContent=o,2200))});
 function goTo(X,Z){V.x=X;V.z=Z;sel=[X,Z];if(V.s<6)V.s=6;info(X,Z,null);cbDraw()}
 document.addEventListener("click",e=>{const a=e.target.closest("[data-go],[data-tp]");if(!a||!a.closest("#p-cb"))return;const[X,Z]=(a.dataset.go||a.dataset.tp).split(",").map(Number);
  if(a.dataset.go){goTo(X,Z);cv.scrollIntoView({behavior:"smooth",block:"center"});return}
